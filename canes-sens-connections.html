@@ -1,0 +1,816 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CAR vs OTT · 2026 Playoff Connection Map</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet">
+
+  <style>
+    /* ─────────────────────────────────────────────
+       DESIGN TOKENS
+       Change these to retheme the whole app.
+    ───────────────────────────────────────────── */
+    :root {
+      --bg:          #0d0d0f;
+      --surface:     #161619;
+      --border:      rgba(255,255,255,0.08);
+      --border-md:   rgba(255,255,255,0.14);
+      --text-pri:    #f0ede8;
+      --text-sec:    #8a8880;
+      --text-hint:   #4a4845;
+
+      /* Team colors */
+      --car:         #e8192c;   /* Hurricanes red */
+      --car-glow:    rgba(232,25,44,0.18);
+      --car-ring:    rgba(232,25,44,0.35);
+      --ott:         #e4173b;   /* Senators red (slightly different hue) */
+      --ott-glow:    rgba(228,23,59,0.14);
+      --ott-ring:    rgba(228,23,59,0.30);
+      --ott-gold:    #c69214;   /* Senators gold accent */
+
+      /* Connection colors */
+      --teammate:    #22c98a;   /* green  = played together */
+      --draftlink:   #e07c30;   /* orange = draft class / never teammates */
+
+      /* Misc */
+      --radius:      10px;
+      --font-display: 'Syne', sans-serif;
+      --font-mono:    'DM Mono', monospace;
+    }
+
+    @media (prefers-color-scheme: light) {
+      :root {
+        --bg:        #f4f2ee;
+        --surface:   #ffffff;
+        --border:    rgba(0,0,0,0.08);
+        --border-md: rgba(0,0,0,0.14);
+        --text-pri:  #1a1916;
+        --text-sec:  #6b6965;
+        --text-hint: #b0ada8;
+        --car-glow:  rgba(232,25,44,0.07);
+        --ott-glow:  rgba(228,23,59,0.06);
+      }
+    }
+
+    /* ─────────────────────────────────────────────
+       RESET & BASE
+    ───────────────────────────────────────────── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      min-height: 100vh;
+      background: var(--bg);
+      color: var(--text-pri);
+      font-family: var(--font-display);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* ─────────────────────────────────────────────
+       HEADER
+    ───────────────────────────────────────────── */
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 20px 28px 16px;
+      border-bottom: 0.5px solid var(--border);
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+
+    .header-left {
+      display: flex;
+      align-items: baseline;
+      gap: 14px;
+    }
+
+    .matchup-label {
+      font-size: 22px;
+      font-weight: 800;
+      letter-spacing: -0.5px;
+      line-height: 1;
+    }
+
+    .team-car { color: var(--car); }
+    .team-ott { color: var(--ott); }
+    .vs-sep   { color: var(--text-hint); font-weight: 400; margin: 0 2px; }
+
+    .subtitle {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--text-hint);
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      margin-top: 4px;
+    }
+
+    /* ─────────────────────────────────────────────
+       CONTROLS BAR
+    ───────────────────────────────────────────── */
+    #controls {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+      padding: 12px 28px;
+      border-bottom: 0.5px solid var(--border);
+      flex-wrap: wrap;
+    }
+
+    /* Legend */
+    .legend {
+      display: flex;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--text-sec);
+    }
+
+    .legend-swatch {
+      width: 24px;
+      height: 2px;
+      border-radius: 1px;
+      flex-shrink: 0;
+    }
+
+    .legend-swatch.teammate { background: var(--teammate); }
+
+    .legend-swatch.draftlink {
+      /* dashed appearance via repeating-linear-gradient */
+      background: repeating-linear-gradient(
+        90deg,
+        var(--draftlink) 0, var(--draftlink) 5px,
+        transparent 5px, transparent 9px
+      );
+    }
+
+    /* Filter buttons */
+    .filter-group {
+      display: flex;
+      gap: 6px;
+      margin-left: auto;
+      flex-wrap: wrap;
+    }
+
+    .filter-btn {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      letter-spacing: 0.04em;
+      padding: 5px 12px;
+      border-radius: 20px;
+      border: 0.5px solid var(--border-md);
+      background: transparent;
+      color: var(--text-sec);
+      cursor: pointer;
+      transition: background 0.15s, color 0.15s, border-color 0.15s;
+      white-space: nowrap;
+    }
+
+    .filter-btn:hover {
+      background: var(--surface);
+      color: var(--text-pri);
+    }
+
+    .filter-btn.active {
+      background: var(--surface);
+      color: var(--text-pri);
+      border-color: var(--border-md);
+    }
+
+    .filter-btn.active.car { border-color: var(--car-ring); color: var(--car); }
+    .filter-btn.active.ott { border-color: var(--ott-ring); color: var(--ott); }
+
+    /* ─────────────────────────────────────────────
+       CANVAS CONTAINER
+    ───────────────────────────────────────────── */
+    #canvas-wrap {
+      position: relative;
+      width: 100%;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      cursor: default;
+    }
+
+    /* ─────────────────────────────────────────────
+       TOOLTIP
+    ───────────────────────────────────────────── */
+    #tooltip {
+      position: absolute;
+      pointer-events: none;
+      opacity: 0;
+      background: var(--surface);
+      border: 0.5px solid var(--border-md);
+      border-radius: var(--radius);
+      padding: 10px 14px;
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      color: var(--text-pri);
+      max-width: 240px;
+      line-height: 1.65;
+      transition: opacity 0.12s;
+      z-index: 10;
+      box-shadow: 0 4px 24px rgba(0,0,0,0.3);
+    }
+
+    #tooltip strong {
+      font-weight: 500;
+      font-size: 12.5px;
+      display: block;
+      margin-bottom: 5px;
+    }
+
+    #tooltip .tt-teammate { color: var(--teammate); }
+    #tooltip .tt-draft    { color: var(--draftlink); }
+    #tooltip .tt-row      { margin-left: 8px; color: var(--text-sec); margin-top: 1px; }
+
+    /* ─────────────────────────────────────────────
+       INFO BAR
+    ───────────────────────────────────────────── */
+    #info-bar {
+      padding: 10px 28px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--text-hint);
+      border-top: 0.5px solid var(--border);
+      min-height: 36px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    #info-bar span.highlight {
+      color: var(--text-sec);
+    }
+
+    /* ─────────────────────────────────────────────
+       FOOTER
+    ───────────────────────────────────────────── */
+    footer {
+      padding: 14px 28px;
+      font-family: var(--font-mono);
+      font-size: 10px;
+      color: var(--text-hint);
+      border-top: 0.5px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    /* ─────────────────────────────────────────────
+       MOBILE
+    ───────────────────────────────────────────── */
+    @media (max-width: 600px) {
+      header { padding: 14px 16px 12px; }
+      #controls { padding: 10px 16px; gap: 12px; }
+      .filter-group { margin-left: 0; }
+      #info-bar { padding: 8px 16px; }
+      footer { padding: 10px 16px; }
+      .matchup-label { font-size: 17px; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ── HEADER ── -->
+  <header>
+    <div>
+      <div class="matchup-label">
+        <span class="team-car">Carolina</span>
+        <span class="vs-sep">vs</span>
+        <span class="team-ott">Ottawa</span>
+      </div>
+      <div class="subtitle">2026 Stanley Cup Playoffs · Round 1 · Player Connection Map</div>
+    </div>
+  </header>
+
+  <!-- ── CONTROLS ── -->
+  <div id="controls">
+    <div class="legend">
+      <div class="legend-item">
+        <div class="legend-swatch teammate"></div>
+        Former teammates
+      </div>
+      <div class="legend-item">
+        <div class="legend-swatch draftlink"></div>
+        Draft class / rival link
+      </div>
+    </div>
+    <div class="filter-group">
+      <button class="filter-btn active"     onclick="setFilter('all',this)">All</button>
+      <button class="filter-btn"            onclick="setFilter('teammate',this)">Teammates only</button>
+      <button class="filter-btn car"        onclick="setFilter('carolina',this)">CAR</button>
+      <button class="filter-btn ott"        onclick="setFilter('ottawa',this)">OTT</button>
+    </div>
+  </div>
+
+  <!-- ── CANVAS ── -->
+  <div id="canvas-wrap">
+    <canvas id="c"></canvas>
+    <div id="tooltip"></div>
+  </div>
+
+  <!-- ── INFO BAR ── -->
+  <div id="info-bar">Hover a player node to see connections · Click to pin</div>
+
+  <!-- ── FOOTER ── -->
+  <footer>
+    <span>CAR vs OTT · 2026 NHL Playoffs</span>
+    <span>Green = teammates · Orange dashed = draft/rival link</span>
+  </footer>
+
+  <script>
+    /* ═══════════════════════════════════════════
+       DATA
+       To add/edit players: update the players array (x/y are 0–1 fractions of canvas size).
+       To add/edit connections: update the connections array.
+    ═══════════════════════════════════════════ */
+
+    const PLAYERS = [
+      // ── Carolina Hurricanes (left side) ──
+      { id:'aho',        label:'S. Aho',       team:'CAR', x:0.18, y:0.22 },
+      { id:'staal',      label:'J. Staal',      team:'CAR', x:0.18, y:0.38 },
+      { id:'svechnikov', label:'Svechnikov',    team:'CAR', x:0.18, y:0.54 },
+      { id:'slavin',     label:'J. Slavin',     team:'CAR', x:0.18, y:0.68 },
+      { id:'jarvis',     label:'S. Jarvis',     team:'CAR', x:0.22, y:0.84 },
+      { id:'kotk',       label:'Kotkaniemi',    team:'CAR', x:0.10, y:0.84 },
+      { id:'carrier',    label:'W. Carrier',    team:'CAR', x:0.10, y:0.14 },
+      { id:'martinook',  label:'Martinook',     team:'CAR', x:0.24, y:0.14 },
+      { id:'reilly',     label:'M. Reilly',     team:'CAR', x:0.08, y:0.48 },
+      { id:'walker',     label:'S. Walker',     team:'CAR', x:0.08, y:0.32 },
+      { id:'ghost',      label:'Gostisbehere',  team:'CAR', x:0.06, y:0.64 },
+      { id:'andersen',   label:'F. Andersen',   team:'CAR', x:0.30, y:0.28 },
+      { id:'miller',     label:"K'A. Miller",   team:'CAR', x:0.28, y:0.72 },
+      { id:'stankoven',  label:'Stankoven',     team:'CAR', x:0.30, y:0.60 },
+
+      // ── Ottawa Senators (right side) ──
+      { id:'tkachuk',    label:'B. Tkachuk',    team:'OTT', x:0.82, y:0.22 },
+      { id:'stutzle',    label:'T. Stützle',    team:'OTT', x:0.82, y:0.38 },
+      { id:'batherson',  label:'Batherson',     team:'OTT', x:0.82, y:0.54 },
+      { id:'chabot',     label:'T. Chabot',     team:'OTT', x:0.82, y:0.68 },
+      { id:'pinto',      label:'S. Pinto',      team:'OTT', x:0.78, y:0.84 },
+      { id:'sanderson',  label:'Sanderson',     team:'OTT', x:0.90, y:0.84 },
+      { id:'giroux',     label:'C. Giroux',     team:'OTT', x:0.92, y:0.14 },
+      { id:'cousins',    label:'N. Cousins',    team:'OTT', x:0.76, y:0.14 },
+      { id:'amadio',     label:'M. Amadio',     team:'OTT', x:0.94, y:0.48 },
+      { id:'spence',     label:'J. Spence',     team:'OTT', x:0.94, y:0.32 },
+      { id:'macdermid',  label:'MacDermid',     team:'OTT', x:0.96, y:0.64 },
+      { id:'ullmark',    label:'L. Ullmark',    team:'OTT', x:0.72, y:0.28 },
+      { id:'foegele',    label:'W. Foegele',    team:'OTT', x:0.70, y:0.72 },
+      { id:'reimer',     label:'J. Reimer',     team:'OTT', x:0.70, y:0.60 },
+    ];
+
+    const CONNECTIONS = [
+      // ── Foegele (drafted by CAR, played 2017–21) ──
+      { a:'staal',      b:'foegele',   type:'teammate', label:'Carolina 2017–21' },
+      { a:'aho',        b:'foegele',   type:'teammate', label:'Carolina 2017–21' },
+      { a:'svechnikov', b:'foegele',   type:'teammate', label:'Carolina 2017–21' },
+      { a:'slavin',     b:'foegele',   type:'teammate', label:'Carolina 2017–21' },
+      { a:'martinook',  b:'foegele',   type:'teammate', label:'Carolina 2017–21' },
+      { a:'jarvis',     b:'foegele',   type:'teammate', label:'Carolina 2020–21 (Jarvis rookie)' },
+
+      // ── Reimer (CAR backup 2019–21) ──
+      { a:'staal',      b:'reimer',    type:'teammate', label:'Carolina 2019–21' },
+      { a:'aho',        b:'reimer',    type:'teammate', label:'Carolina 2019–21' },
+      { a:'svechnikov', b:'reimer',    type:'teammate', label:'Carolina 2019–21' },
+      { a:'slavin',     b:'reimer',    type:'teammate', label:'Carolina 2019–21' },
+      { a:'martinook',  b:'reimer',    type:'teammate', label:'Carolina 2019–21' },
+
+      // ── Reilly (OTT 2022–23, now on CAR) ──
+      { a:'reilly',     b:'tkachuk',   type:'teammate', label:'Ottawa 2022–23' },
+      { a:'reilly',     b:'batherson', type:'teammate', label:'Ottawa 2022–23' },
+      { a:'reilly',     b:'chabot',    type:'teammate', label:'Ottawa 2022–23' },
+      { a:'reilly',     b:'stutzle',   type:'teammate', label:'Ottawa 2022–23' },
+      { a:'reilly',     b:'pinto',     type:'teammate', label:'Ottawa 2022–23' },
+      { a:'reilly',     b:'sanderson', type:'teammate', label:'Ottawa 2022–23 (Sanderson rookie)' },
+      { a:'reilly',     b:'giroux',    type:'teammate', label:'Ottawa 2022–23' },
+
+      // ── Gostisbehere & Giroux (Philadelphia 7 seasons) ──
+      { a:'ghost',      b:'giroux',    type:'teammate', label:'Philadelphia Flyers 2014–21' },
+
+      // ── Gostisbehere & Cousins (Philadelphia) ──
+      { a:'ghost',      b:'cousins',   type:'teammate', label:'Philadelphia Flyers 2014–17' },
+
+      // ── Carrier & Amadio (Vegas, 2023 Cup) ──
+      { a:'carrier',    b:'amadio',    type:'teammate', label:'Vegas Golden Knights 2021–23 (2023 Cup)' },
+
+      // ── Walker & LA Kings connections ──
+      { a:'walker',     b:'spence',    type:'teammate', label:'LA Kings 2022–23 (Spence rookie)' },
+      { a:'walker',     b:'amadio',    type:'teammate', label:'LA Kings 2018–21' },
+      { a:'walker',     b:'macdermid', type:'teammate', label:'LA Kings 2018–21' },
+
+      // ── Kotkaniemi & Cousins (Montreal 2019–20) ──
+      { a:'kotk',       b:'cousins',   type:'teammate', label:'Montreal Canadiens 2019–20' },
+
+      // ── Reilly & Cousins (Montreal 2019–20) ──
+      { a:'reilly',     b:'cousins',   type:'teammate', label:'Montreal Canadiens 2019–20' },
+
+      // ── Martinook & Cousins (Arizona 2017–18) ──
+      { a:'martinook',  b:'cousins',   type:'teammate', label:'Arizona Coyotes 2017–18' },
+
+      // ── Draft class links (dashed orange) ──
+      { a:'aho',        b:'chabot',    type:'draftlink', label:'2015 Draft Class (Aho 35th, Chabot 18th)' },
+      { a:'staal',      b:'giroux',    type:'draftlink', label:'2006 Draft (Staal 2nd, Giroux 22nd)' },
+      { a:'svechnikov', b:'tkachuk',   type:'draftlink', label:'2018 Draft (Svechnikov 2nd, Tkachuk 4th)' },
+      { a:'kotk',       b:'tkachuk',   type:'draftlink', label:'2018 Draft — Kotkaniemi offer-sheeted to CAR 2021' },
+      { a:'jarvis',     b:'stutzle',   type:'draftlink', label:'2020 Draft Class (Stützle 3rd, Jarvis 13th)' },
+      { a:'jarvis',     b:'sanderson', type:'draftlink', label:'2020 Draft Class (Sanderson 5th, Jarvis 13th)' },
+      { a:'miller',     b:'stutzle',   type:'draftlink', label:"2020 Draft Class (Miller 22nd)" },
+    ];
+
+    /* ═══════════════════════════════════════════
+       DEDUPLICATE (same pair + same type → keep first)
+    ═══════════════════════════════════════════ */
+    const seen = new Set();
+    const EDGES = CONNECTIONS.filter(c => {
+      const key = [c.a, c.b].sort().join('|') + c.type;
+      if (seen.has(key)) return false;
+      seen.add(key); return true;
+    });
+
+    /* ═══════════════════════════════════════════
+       COLOURS (concrete values for standalone use)
+    ═══════════════════════════════════════════ */
+    function getCSSVar(v) {
+      return getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+    }
+
+    /* ═══════════════════════════════════════════
+       STATE
+    ═══════════════════════════════════════════ */
+    let W, H, dpr;
+    let hoveredId = null;
+    let pinnedId  = null;
+    let currentFilter = 'all'; // 'all' | 'teammate' | 'carolina' | 'ottawa'
+
+    const canvas  = document.getElementById('c');
+    const tooltip = document.getElementById('tooltip');
+    const infoBar = document.getElementById('info-bar');
+    let ctx;
+
+    /* ═══════════════════════════════════════════
+       RESIZE
+    ═══════════════════════════════════════════ */
+    function resize() {
+      dpr = window.devicePixelRatio || 1;
+      const wrap = document.getElementById('canvas-wrap');
+      W = wrap.clientWidth;
+      // Aspect ratio: taller on mobile, wider on desktop
+      H = W < 500 ? Math.round(W * 1.4) : Math.round(W * 0.72);
+      canvas.width  = W * dpr;
+      canvas.height = H * dpr;
+      canvas.style.height = H + 'px';
+      ctx = canvas.getContext('2d');
+      ctx.scale(dpr, dpr);
+      draw();
+    }
+
+    /* ═══════════════════════════════════════════
+       COORDINATE HELPERS
+    ═══════════════════════════════════════════ */
+    function px(p) {
+      // On narrow screens, stack teams vertically instead of side-by-side
+      if (W < 500) {
+        // CAR = top half, OTT = bottom half, x becomes y and y becomes x
+        const side = p.team === 'CAR' ? 0 : 0.5;
+        return {
+          x: p.y * W,
+          y: (side + p.x * 0.45) * H,
+        };
+      }
+      return { x: p.x * W, y: p.y * H };
+    }
+
+    /* ═══════════════════════════════════════════
+       VISIBILITY
+    ═══════════════════════════════════════════ */
+    function isVisible(p) {
+      if (currentFilter === 'carolina') return p.team === 'CAR';
+      if (currentFilter === 'ottawa')   return p.team === 'OTT';
+      return true;
+    }
+
+    /* ═══════════════════════════════════════════
+       DRAW
+    ═══════════════════════════════════════════ */
+    function draw() {
+      ctx.clearRect(0, 0, W, H);
+
+      const activeId = pinnedId || hoveredId;
+
+      // ── Team labels ──
+      ctx.save();
+      ctx.font = `700 ${W < 500 ? 11 : 13}px 'Syne', sans-serif`;
+      ctx.letterSpacing = '0.06em';
+
+      if (currentFilter !== 'ottawa') {
+        ctx.fillStyle = getCSSVar('--car');
+        ctx.globalAlpha = 0.75;
+        if (W < 500) {
+          ctx.fillText('HURRICANES', 12, H * 0.03);
+        } else {
+          ctx.fillText('CAROLINA HURRICANES', W * 0.04, H * 0.05);
+        }
+      }
+      if (currentFilter !== 'carolina') {
+        ctx.fillStyle = getCSSVar('--ott');
+        ctx.globalAlpha = 0.75;
+        if (W < 500) {
+          ctx.fillText('SENATORS', 12, H * 0.53);
+        } else {
+          ctx.fillText('OTTAWA SENATORS', W * 0.60, H * 0.05);
+        }
+      }
+      ctx.restore();
+
+      // ── Divider ──
+      ctx.save();
+      ctx.strokeStyle = getCSSVar('--border');
+      ctx.lineWidth = 0.5;
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath();
+      if (W < 500) {
+        ctx.moveTo(0, H * 0.5); ctx.lineTo(W, H * 0.5);
+      } else {
+        ctx.moveTo(W * 0.5, H * 0.06); ctx.lineTo(W * 0.5, H * 0.96);
+      }
+      ctx.stroke();
+      ctx.restore();
+
+      // ── Edges ──
+      EDGES.forEach(edge => {
+        if (currentFilter === 'teammate' && edge.type !== 'teammate') return;
+
+        const pa = PLAYERS.find(p => p.id === edge.a);
+        const pb = PLAYERS.find(p => p.id === edge.b);
+        if (!pa || !pb) return;
+        if (!isVisible(pa) || !isVisible(pb)) return;
+
+        const highlight = activeId && (edge.a === activeId || edge.b === activeId);
+        const fade      = activeId && !highlight;
+
+        const a = px(pa), b = px(pb);
+        const color = edge.type === 'teammate'
+          ? getCSSVar('--teammate')
+          : getCSSVar('--draftlink');
+
+        ctx.save();
+        ctx.globalAlpha = fade ? 0.03 : (highlight ? 0.95 : 0.28);
+        ctx.strokeStyle = color;
+        ctx.lineWidth   = highlight ? 2.8 : 1.1;
+
+        if (edge.type !== 'teammate') {
+          ctx.setLineDash([6, 4]);
+        }
+
+        ctx.beginPath();
+        const sameSide = pa.team === pb.team;
+        if (sameSide) {
+          ctx.moveTo(a.x, a.y);
+          ctx.lineTo(b.x, b.y);
+        } else {
+          // Gentle quadratic arc for cross-team connections
+          const cpx = (a.x + b.x) / 2;
+          const cpy = (a.y + b.y) / 2 - H * 0.06;
+          ctx.moveTo(a.x, a.y);
+          ctx.quadraticCurveTo(cpx, cpy, b.x, b.y);
+        }
+        ctx.stroke();
+        ctx.restore();
+      });
+
+      // ── Nodes ──
+      PLAYERS.forEach(p => {
+        if (!isVisible(p)) return;
+
+        const pos = px(p);
+        const isActive    = p.id === activeId;
+        const isConnected = activeId && EDGES.some(e =>
+          (e.a === activeId && e.b === p.id) ||
+          (e.b === activeId && e.a === p.id)
+        );
+        const fade = activeId && !isActive && !isConnected;
+
+        const r = isActive ? 28 : 22;
+        const teamColor = p.team === 'CAR'
+          ? getCSSVar('--car')
+          : getCSSVar('--ott');
+        const glowColor = p.team === 'CAR'
+          ? getCSSVar('--car-glow')
+          : getCSSVar('--ott-glow');
+
+        ctx.save();
+        ctx.globalAlpha = fade ? 0.15 : 1;
+
+        // Glow ring when active
+        if (isActive) {
+          ctx.beginPath();
+          ctx.arc(pos.x, pos.y, r + 6, 0, Math.PI * 2);
+          ctx.fillStyle = p.team === 'CAR'
+            ? getCSSVar('--car-ring')
+            : getCSSVar('--ott-ring');
+          ctx.globalAlpha = fade ? 0 : 0.4;
+          ctx.fill();
+          ctx.globalAlpha = fade ? 0.15 : 1;
+        }
+
+        // Node fill
+        ctx.beginPath();
+        ctx.arc(pos.x, pos.y, r, 0, Math.PI * 2);
+        ctx.fillStyle = glowColor;
+        ctx.fill();
+
+        // Node border
+        ctx.strokeStyle = teamColor;
+        ctx.lineWidth   = isActive ? 1.8 : 0.8;
+        ctx.stroke();
+
+        // Label — split on space for two-line rendering
+        const parts = p.label.split(' ');
+        ctx.fillStyle   = teamColor;
+        ctx.textAlign   = 'center';
+        ctx.textBaseline = 'middle';
+
+        const fs = Math.max(9, Math.min(11, W / 100));
+        ctx.font = `${isActive ? '600' : '400'} ${fs}px 'Syne', sans-serif`;
+
+        if (parts.length === 1) {
+          ctx.fillText(p.label, pos.x, pos.y);
+        } else if (parts.length === 2) {
+          ctx.fillText(parts[0], pos.x, pos.y - fs * 0.65);
+          ctx.fillText(parts[1], pos.x, pos.y + fs * 0.65);
+        } else {
+          // 3+ parts: first line = all but last word, second line = last word
+          ctx.fillText(parts.slice(0, -1).join(' '), pos.x, pos.y - fs * 0.65);
+          ctx.fillText(parts[parts.length - 1], pos.x, pos.y + fs * 0.65);
+        }
+
+        ctx.restore();
+      });
+    }
+
+    /* ═══════════════════════════════════════════
+       HIT TESTING
+    ═══════════════════════════════════════════ */
+    function getPlayerAt(mx, my) {
+      const HIT_R = 28;
+      for (const p of PLAYERS) {
+        if (!isVisible(p)) continue;
+        const pos = px(p);
+        const dx = mx - pos.x, dy = my - pos.y;
+        if (dx * dx + dy * dy < HIT_R * HIT_R) return p;
+      }
+      return null;
+    }
+
+    /* ═══════════════════════════════════════════
+       TOOLTIP CONTENT
+    ═══════════════════════════════════════════ */
+    function renderTooltip(p, mx, my) {
+      const conns     = EDGES.filter(e => e.a === p.id || e.b === p.id);
+      const teammates = conns.filter(e => e.type === 'teammate');
+      const drafts    = conns.filter(e => e.type === 'draftlink');
+
+      let html = `<strong>${p.label} <span style="opacity:0.5">(${p.team})</span></strong>`;
+
+      if (teammates.length) {
+        html += `<span class="tt-teammate">● Shared teams</span><br>`;
+        teammates.forEach(e => {
+          const otherId = e.a === p.id ? e.b : e.a;
+          const other   = PLAYERS.find(pl => pl.id === otherId);
+          if (other) html += `<span class="tt-row">↔ ${other.label}: ${e.label}</span><br>`;
+        });
+      }
+      if (drafts.length) {
+        html += `<span class="tt-draft">– Draft / rival links</span><br>`;
+        drafts.forEach(e => {
+          const otherId = e.a === p.id ? e.b : e.a;
+          const other   = PLAYERS.find(pl => pl.id === otherId);
+          if (other) html += `<span class="tt-row">↔ ${other.label}: ${e.label}</span><br>`;
+        });
+      }
+      if (!conns.length) html += '<span style="opacity:0.5">No mapped connections</span>';
+
+      tooltip.innerHTML = html;
+      tooltip.style.opacity = '1';
+
+      // Position tooltip — keep it inside the canvas wrap
+      const wrap = document.getElementById('canvas-wrap');
+      const wW = wrap.clientWidth;
+      let tx = mx + 16, ty = my - 10;
+      const ttW = 240, ttH = tooltip.scrollHeight || 160;
+      if (tx + ttW > wW - 8) tx = mx - ttW - 8;
+      if (ty + ttH > H - 8)  ty = H - ttH - 8;
+      if (ty < 8) ty = 8;
+      tooltip.style.left = tx + 'px';
+      tooltip.style.top  = ty + 'px';
+
+      // Info bar
+      const n = conns.length;
+      infoBar.innerHTML = `<span class="highlight">${p.label}</span> — ${n} connection${n !== 1 ? 's' : ''} mapped · Click to ${pinnedId === p.id ? 'unpin' : 'pin'}`;
+    }
+
+    function hideTooltip() {
+      tooltip.style.opacity = '0';
+      infoBar.textContent   = 'Hover a player node to see connections · Click to pin';
+    }
+
+    /* ═══════════════════════════════════════════
+       EVENTS — MOUSE
+    ═══════════════════════════════════════════ */
+    canvas.addEventListener('mousemove', e => {
+      if (pinnedId) return;
+      const rect = canvas.getBoundingClientRect();
+      const mx = e.clientX - rect.left;
+      const my = e.clientY - rect.top;
+      const p  = getPlayerAt(mx, my);
+      canvas.style.cursor = p ? 'pointer' : 'default';
+      const prev = hoveredId;
+      hoveredId = p ? p.id : null;
+      if (hoveredId !== prev) draw();
+      if (p) renderTooltip(p, mx, my);
+      else   hideTooltip();
+    });
+
+    canvas.addEventListener('mouseleave', () => {
+      if (pinnedId) return;
+      hoveredId = null;
+      hideTooltip();
+      draw();
+    });
+
+    canvas.addEventListener('click', e => {
+      const rect = canvas.getBoundingClientRect();
+      const mx = e.clientX - rect.left;
+      const my = e.clientY - rect.top;
+      const p  = getPlayerAt(mx, my);
+      if (p) {
+        pinnedId = pinnedId === p.id ? null : p.id;
+        hoveredId = null;
+        if (pinnedId) renderTooltip(p, mx, my);
+        else          hideTooltip();
+      } else {
+        pinnedId  = null;
+        hoveredId = null;
+        hideTooltip();
+      }
+      draw();
+    });
+
+    /* ═══════════════════════════════════════════
+       EVENTS — TOUCH (mobile tap support)
+    ═══════════════════════════════════════════ */
+    canvas.addEventListener('touchstart', e => {
+      e.preventDefault();
+      const touch = e.touches[0];
+      const rect  = canvas.getBoundingClientRect();
+      const mx = touch.clientX - rect.left;
+      const my = touch.clientY - rect.top;
+      const p  = getPlayerAt(mx, my);
+      if (p) {
+        pinnedId = pinnedId === p.id ? null : p.id;
+        hoveredId = null;
+        if (pinnedId) renderTooltip(p, mx, my);
+        else          hideTooltip();
+      } else {
+        pinnedId = null; hoveredId = null; hideTooltip();
+      }
+      draw();
+    }, { passive: false });
+
+    /* ═══════════════════════════════════════════
+       FILTER BUTTONS
+    ═══════════════════════════════════════════ */
+    function setFilter(f, btn) {
+      currentFilter = f;
+      pinnedId = null; hoveredId = null;
+      tooltip.style.opacity = '0';
+      infoBar.textContent = 'Hover a player node to see connections · Click to pin';
+      document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+      if (btn) btn.classList.add('active');
+      draw();
+    }
+
+    // Expose to inline onclick handlers
+    window.setFilter = setFilter;
+
+    /* ═══════════════════════════════════════════
+       INIT
+    ═══════════════════════════════════════════ */
+    window.addEventListener('resize', resize);
+    resize();
+  </script>
+</body>
+</html>
